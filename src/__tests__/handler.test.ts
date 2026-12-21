@@ -4,12 +4,13 @@ import {
 	generateKeypair,
 	TransactionBuilder
 } from '@amadeus-protocol/sdk'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { verifyApiKey } from '../crypto/apikey'
 import { verifyMessage } from '../crypto/message'
 import { makeRequest } from '../transport/envelope'
 import { handleRequest } from '../wallet/handler'
+import { readSignedTx } from './helpers/signed-tx'
 
 const FIXED_NOW = 1_780_000_000_000
 
@@ -33,31 +34,31 @@ describe('wallet handler', () => {
 	})
 
 	it('handles amadeus_signTransaction (matches the SDK)', () => {
-		vi.useFakeTimers()
-		vi.setSystemTime(new Date('2026-07-16T00:00:00.000Z'))
-		try {
-			const req = makeRequest({
-				id: '2',
-				method: 'amadeus_signTransaction',
-				origin: 'https://x',
-				params: {
-					contract: 'Coin',
-					method: 'transfer',
-					args: [recipient, '1000000000', 'AMA']
-				}
-			})
-			const res = handleRequest(req, ctx)
-			expect(res.ok).toBe(true)
-			const sdk = new TransactionBuilder(seed).buildAndSign('Coin', 'transfer', [
-				fromBase58(recipient),
-				'1000000000',
-				'AMA'
-			])
-			if (res.ok) {
-				expect((res.result as { txHash: string }).txHash).toBe(sdk.txHash)
+		const req = makeRequest({
+			id: '2',
+			method: 'amadeus_signTransaction',
+			origin: 'https://x',
+			params: {
+				contract: 'Coin',
+				method: 'transfer',
+				args: [recipient, '1000000000', 'AMA']
 			}
-		} finally {
-			vi.useRealTimers()
+		})
+		const res = handleRequest(req, ctx)
+		expect(res.ok).toBe(true)
+		const sdk = new TransactionBuilder(seed).buildAndSign('Coin', 'transfer', [
+			fromBase58(recipient),
+			'1000000000',
+			'AMA'
+		])
+		if (res.ok) {
+			// Nonces differ per tx (SDK 1.9.0+), so compare the signer and action.
+			const ours = readSignedTx((res.result as { txPacked: number[] }).txPacked)
+			const expected = readSignedTx(sdk.txPacked)
+			expect({ signer: ours.signer, action: ours.action }).toEqual({
+				signer: expected.signer,
+				action: expected.action
+			})
 		}
 	})
 
