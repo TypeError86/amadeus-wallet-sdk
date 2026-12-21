@@ -76,7 +76,7 @@
 		}
 	},
 	"devDependencies": {
-		"@amadeus-protocol/sdk": "^1.6.0",
+		"@amadeus-protocol/sdk": "^1.10.1",
 		"@eslint/js": "^9.21.0",
 		"@types/node": "^22.14.0",
 		"@types/react": "^19.0.0",
